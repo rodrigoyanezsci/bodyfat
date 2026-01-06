@@ -1,0 +1,477 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Body Fat Analytics | PhD. R. Yáñez-Sepúlveda</title>
+    <style>
+        :root {
+            --primary: #00f3ff;
+            --secondary: #bc13fe;
+            --bg-dark: #050510;
+            --panel-bg: rgba(20, 20, 35, 0.7);
+            --text-main: #e0e0ff;
+            --glass: rgba(255, 255, 255, 0.05);
+            
+            /* Colores de Clasificación */
+            --c-bajo: #00f3ff;   
+            --c-optimo: #00ff00; 
+            --c-sob1: #ffff00;   
+            --c-sob2: #ff8800;   
+            --c-obeso: #ff0000;  
+        }
+
+        body {
+            font-family: 'Segoe UI', 'Roboto', sans-serif;
+            background-color: var(--bg-dark);
+            background-image: 
+                radial-gradient(circle at 10% 20%, rgba(0, 243, 255, 0.1) 0%, transparent 20%),
+                radial-gradient(circle at 90% 80%, rgba(188, 19, 254, 0.1) 0%, transparent 20%);
+            color: var(--text-main);
+            margin: 0;
+            padding: 20px;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+        }
+
+        h1 {
+            text-align: center;
+            color: #fff;
+            text-transform: uppercase;
+            text-shadow: 0 0 15px rgba(255,255,255,0.3);
+            border-bottom: 2px solid var(--primary);
+            padding-bottom: 10px;
+            margin-bottom: 30px;
+            letter-spacing: 4px;
+            font-weight: 300;
+        }
+        
+        h1 span {
+            font-weight: 800;
+            color: var(--primary);
+            text-shadow: 0 0 10px var(--primary);
+        }
+
+        .container {
+            display: grid;
+            grid-template-columns: 300px 1fr 350px;
+            gap: 20px;
+            max-width: 1600px;
+            margin: 0 auto;
+            flex-grow: 1;
+        }
+
+        @media (max-width: 1200px) {
+            .container { grid-template-columns: 1fr 1fr; }
+            .results-panel { grid-column: 1 / -1; }
+        }
+        @media (max-width: 800px) {
+            .container { grid-template-columns: 1fr; }
+        }
+
+        .panel {
+            background: var(--panel-bg);
+            border: 1px solid var(--glass);
+            backdrop-filter: blur(10px);
+            border-radius: 15px;
+            padding: 20px;
+            box-shadow: 0 0 20px rgba(0,0,0,0.5);
+            position: relative;
+        }
+
+        .panel h3 {
+            color: var(--secondary);
+            text-transform: uppercase;
+            margin-top: 0;
+            font-size: 0.9rem;
+            letter-spacing: 1px;
+            border-bottom: 1px solid rgba(255,255,255,0.1);
+            padding-bottom: 10px;
+        }
+
+        .input-group { margin-bottom: 15px; }
+        
+        label {
+            display: block;
+            font-size: 0.8rem;
+            color: var(--primary);
+            margin-bottom: 5px;
+        }
+
+        input, select {
+            width: 100%;
+            background: rgba(0,0,0,0.3);
+            border: 1px solid #333;
+            border-left: 3px solid var(--secondary);
+            color: #fff;
+            padding: 8px;
+            font-size: 1rem;
+            border-radius: 4px;
+            box-sizing: border-box;
+        }
+        
+        input:focus {
+            outline: none;
+            border-color: var(--primary);
+            box-shadow: 0 0 10px rgba(0, 243, 255, 0.2);
+        }
+
+        /* PHOTO UPLOAD */
+        .profile-section { text-align: center; margin-bottom: 20px; }
+        
+        .photo-frame {
+            width: 160px;
+            height: 160px;
+            margin: 0 auto 10px;
+            border: 2px dashed var(--secondary);
+            border-radius: 50%;
+            cursor: pointer;
+            position: relative;
+            overflow: hidden;
+            background-color: rgba(0,0,0,0.2);
+            background-size: cover;
+            background-position: center;
+            transition: border-color 0.3s;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .photo-frame:hover { border-color: var(--primary); box-shadow: 0 0 15px var(--secondary); }
+        .photo-text { font-size: 0.7rem; color: #aaa; pointer-events: none; }
+
+        .scan-line {
+            position: absolute;
+            width: 100%;
+            height: 2px;
+            background: var(--primary);
+            box-shadow: 0 0 8px var(--primary);
+            animation: scan 2s infinite linear;
+            display: none;
+        }
+        
+        .photo-frame.has-photo .scan-line { display: block; }
+        .photo-frame.has-photo .photo-text { display: none; }
+
+        @keyframes scan {
+            0% { top: 0; opacity: 0; }
+            10% { opacity: 1; }
+            90% { opacity: 1; }
+            100% { top: 100%; opacity: 0; }
+        }
+
+        /* RESULTS */
+        .formulas-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+            gap: 10px;
+        }
+
+        .formula-card {
+            background: rgba(255,255,255,0.03);
+            padding: 10px;
+            border-radius: 8px;
+            border-left: 2px solid var(--text-main);
+            transition: transform 0.2s;
+        }
+        
+        .formula-card:hover { transform: translateY(-2px); background: rgba(255,255,255,0.06); }
+
+        .formula-name { font-size: 0.65rem; text-transform: uppercase; opacity: 0.7; }
+        .formula-value { font-size: 1.4rem; font-weight: bold; color: var(--primary); }
+        .formula-status { font-size: 0.75rem; font-weight: bold; margin-bottom: 4px; text-transform: uppercase;}
+
+        .meter-container { height: 6px; background: #222; border-radius: 3px; overflow: hidden; }
+        .meter-fill { height: 100%; width: 0%; transition: width 0.5s ease, background-color 0.5s ease; }
+
+        .main-result {
+            text-align: center;
+            padding: 15px;
+            border: 1px solid var(--primary);
+            border-radius: 10px;
+            margin-bottom: 20px;
+            background: rgba(0, 243, 255, 0.05);
+        }
+        .main-result h2 { font-size: 2.5rem; margin: 5px 0; color: #fff; text-shadow: 0 0 15px var(--primary); }
+        
+        .ref-text {
+            margin-top: 20px;
+            font-size: 0.7rem;
+            color: #888;
+            text-align: left;
+            border-top: 1px solid #333;
+            padding-top: 15px;
+            line-height: 1.4;
+        }
+        .ref-text strong { color: var(--primary); display: block; margin-bottom: 5px; }
+        .ref-text ul { padding-left: 15px; margin: 0; }
+        .ref-text li { margin-bottom: 3px; }
+
+        /* DEVELOPER FOOTER */
+        .dev-footer {
+            margin-top: 40px;
+            text-align: center;
+            font-size: 0.75rem;
+            color: #666;
+            border-top: 1px solid rgba(255,255,255,0.1);
+            padding-top: 20px;
+            width: 100%;
+            max-width: 800px;
+            margin-left: auto;
+            margin-right: auto;
+        }
+        .dev-footer strong { color: var(--secondary); font-size: 0.9rem; }
+        .dev-footer a {
+            color: var(--primary);
+            text-decoration: none;
+            transition: 0.3s;
+            display: inline-block;
+            margin-top: 5px;
+        }
+        .dev-footer a:hover { text-shadow: 0 0 8px var(--primary); }
+    </style>
+</head>
+<body>
+
+    <h1>Body Fat <span style="color:var(--secondary)">Analytics</span></h1>
+
+    <div class="container">
+        
+        <div class="panel">
+            <h3>Sujeto</h3>
+            <div class="profile-section">
+                <div class="photo-frame" id="photoPreview">
+                    <span class="photo-text">CLICK SUBIR FOTO</span>
+                    <div class="scan-line"></div>
+                </div>
+                <input type="file" id="photoInput" accept="image/*" style="display: none;">
+            </div>
+
+            <div class="input-group">
+                <label>Género</label>
+                <select id="gender" onchange="calculate()">
+                    <option value="male">Masculino ♂</option>
+                    <option value="female">Femenino ♀</option>
+                </select>
+            </div>
+            <div class="input-group">
+                <label>Edad</label>
+                <input type="number" id="age" value="25" oninput="calculate()">
+            </div>
+            <div class="input-group">
+                <label>Peso (kg)</label>
+                <input type="number" id="weight" value="75" oninput="calculate()">
+            </div>
+            <div class="input-group">
+                <label>Talla (cm)</label>
+                <input type="number" id="height" value="175" oninput="calculate()">
+            </div>
+        </div>
+
+        <div class="panel">
+            <h3>Mediciones (mm)</h3>
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+                <div class="input-group"><label>Tríceps</label><input type="number" id="sk_triceps" value="12" oninput="calculate()"></div>
+                <div class="input-group"><label>Bíceps</label><input type="number" id="sk_biceps" value="5" oninput="calculate()"></div>
+                <div class="input-group"><label>Subescapular</label><input type="number" id="sk_subscap" value="14" oninput="calculate()"></div>
+                <div class="input-group"><label>Cresta Ilíaca</label><input type="number" id="sk_iliac" value="18" oninput="calculate()"></div>
+                <div class="input-group"><label>Supraespinal</label><input type="number" id="sk_supraspinale" value="10" oninput="calculate()"></div>
+                <div class="input-group"><label>Abdominal</label><input type="number" id="sk_abdominal" value="22" oninput="calculate()"></div>
+                <div class="input-group"><label>Muslo Frontal</label><input type="number" id="sk_thigh" value="15" oninput="calculate()"></div>
+                <div class="input-group"><label>Pantorrilla</label><input type="number" id="sk_calf" value="8" oninput="calculate()"></div>
+                <div class="input-group"><label>Axilar Medial</label><input type="number" id="sk_axilla" value="10" oninput="calculate()"></div>
+                <div class="input-group"><label>Pectoral</label><input type="number" id="sk_chest" value="8" oninput="calculate()"></div>
+            </div>
+        </div>
+
+        <div class="panel results-panel">
+            <h3>Diagnóstico (% Grasa)</h3>
+            <div class="main-result">
+                <div style="font-size: 0.8rem; letter-spacing: 2px;">PROMEDIO ESTIMADO</div>
+                <h2 id="avgResult">--%</h2>
+                <div id="statusLabel" style="color: var(--secondary); font-weight: bold; font-size: 1.2rem;">ESPERANDO DATOS</div>
+            </div>
+
+            <div class="formulas-grid" id="formulasContainer"></div>
+
+            <div class="ref-text">
+                <strong>Referencias de Clasificación (No Atletas):</strong>
+                <ul>
+                    <li>Wilmore, J. H. (1982). <em>Body composition in sport and exercise: directions for future research.</em> Medicine and Science in Sports and Exercise, 15(1), 21-31.</li>
+                    <li>Fleck, S. J. (1983). <em>Body composition of elite American athletes.</em> The American Journal of Sports Medicine, 11(6), 398-403.</li>
+                    <li>Lohman, T. G. (1987). <em>The use of skinfolds to estimate body fatness on children and youth.</em> Journal of Physical Education, Recreation & Dance, 58(9), 98-102.</li>
+                </ul>
+            </div>
+        </div>
+    </div>
+
+    <div class="dev-footer">
+        Desarrollo: <strong>PhD. Rodrigo Yáñez-Sepúlveda</strong><br>
+        Universidad Andrés Bello<br>
+        <a href="https://instagram.com/prefimed" target="_blank">Instagram: @prefimed</a>
+    </div>
+
+    <script>
+        // --- MANEJO DE IMÁGENES ---
+        const photoFrame = document.getElementById('photoPreview');
+        const photoInput = document.getElementById('photoInput');
+
+        photoFrame.addEventListener('click', () => {
+            photoInput.value = ''; 
+            photoInput.click();
+        });
+
+        photoInput.addEventListener('change', function(event) {
+            const file = event.target.files[0];
+            if (file) {
+                const imageUrl = URL.createObjectURL(file);
+                photoFrame.style.backgroundImage = `url('${imageUrl}')`;
+                photoFrame.classList.add('has-photo');
+            }
+        });
+
+        // --- LÓGICA DE CÁLCULO ---
+        function calculate() {
+            const gender = document.getElementById('gender').value;
+            const age = parseFloat(document.getElementById('age').value) || 0;
+            const getVal = (id) => parseFloat(document.getElementById(id).value) || 0;
+
+            const sk = {
+                tr: getVal('sk_triceps'), bi: getVal('sk_biceps'), sub: getVal('sk_subscap'),
+                il: getVal('sk_iliac'), sup: getVal('sk_supraspinale'), abd: getVal('sk_abdominal'),
+                th: getVal('sk_thigh'), ca: getVal('sk_calf'), ax: getVal('sk_axilla'), ch: getVal('sk_chest')
+            };
+
+            const siri = (d) => (495 / d) - 450;
+            let results = [];
+
+            // 1. JP3
+            let d_jp3 = 0, sum3 = 0;
+            if (gender === 'male') {
+                sum3 = sk.ch + sk.abd + sk.th;
+                d_jp3 = 1.10938 - (0.0008267 * sum3) + (0.0000016 * sum3 * sum3) - (0.0002574 * age);
+            } else {
+                sum3 = sk.tr + sk.il + sk.th;
+                d_jp3 = 1.0994921 - (0.0009929 * sum3) + (0.0000023 * sum3 * sum3) - (0.0001392 * age);
+            }
+            results.push({ name: "J&P (3)", val: siri(d_jp3) });
+
+            // 2. JP7
+            let d_jp7 = 0;
+            let sum7 = sk.ch + sk.ax + sk.tr + sk.sub + sk.abd + sk.il + sk.th;
+            if (gender === 'male') {
+                d_jp7 = 1.112 - (0.00043499 * sum7) + (0.00000055 * sum7 * sum7) - (0.00028826 * age);
+            } else {
+                d_jp7 = 1.097 - (0.00046971 * sum7) + (0.00000056 * sum7 * sum7) - (0.00012828 * age);
+            }
+            results.push({ name: "J&P (7)", val: siri(d_jp7) });
+
+            // 3. Durnin
+            let sum4_dw = sk.bi + sk.tr + sk.sub + sk.il;
+            let logSum = Math.log10(sum4_dw > 0 ? sum4_dw : 1);
+            let d_dw = 0;
+            if (gender === 'male') d_dw = (age < 30) ? 1.1631 - 0.0632 * logSum : 1.1422 - 0.0544 * logSum;
+            else d_dw = (age < 30) ? 1.1599 - 0.0717 * logSum : 1.1423 - 0.0632 * logSum;
+            results.push({ name: "Durnin", val: siri(d_dw) });
+
+            // 4. Withers
+            let d_wit = 0;
+            let sum_wit = sk.tr + sk.sub + sk.bi + sk.il + sk.abd + sk.th + sk.ca; 
+            if (gender === 'male') d_wit = 1.0988 - (0.0004 * sum_wit);
+            else d_wit = 1.0943 - (0.000375 * sum_wit);
+            results.push({ name: "Withers", val: siri(d_wit) });
+
+            // 5. Sloan
+            let d_sloan = 0;
+            if (gender === 'male') d_sloan = 1.1043 - (0.001327 * sk.th) - (0.00131 * sk.sub);
+            else d_sloan = 1.0764 - (0.00081 * sk.il) - (0.00088 * sk.tr);
+            results.push({ name: "Sloan", val: siri(d_sloan) });
+
+            // 6. Wilmore
+            let d_wb = 0;
+            if (gender === 'male') d_wb = 1.08543 - 0.000886 * sk.abd - 0.00040 * sk.th; 
+            else d_wb = 1.06234 - 0.00068 * sk.sub - 0.00039 * sk.tr - 0.00025 * sk.th;
+            results.push({ name: "Wilmore", val: siri(d_wb) });
+
+            // 7. Yuhasz
+            let sum6_y = sk.tr + sk.sub + sk.il + sk.abd + sk.th + sk.ch;
+            let p_yuhasz = (gender === 'male') ? (0.1051 * sum6_y) + 2.585 : (0.1548 * sum6_y) + 3.580;
+            results.push({ name: "Yuhasz", val: p_yuhasz });
+
+            // 8. Faulkner
+            let sum4_f = sk.tr + sk.sub + sk.il + sk.abd;
+            let p_faulk = (gender === 'male') ? (sum4_f * 0.153) + 5.783 : (sum4_f * 0.213) + 7.9;
+            results.push({ name: "Faulkner", val: p_faulk });
+
+            render(results, gender);
+        }
+
+        function render(data, gender) {
+            const container = document.getElementById('formulasContainer');
+            container.innerHTML = '';
+            
+            let total = 0, count = 0;
+
+            data.forEach(item => {
+                let val = item.val;
+                if(val < 1) val = 1; 
+                if(val > 60) val = 60;
+
+                if (!isNaN(val)) {
+                    total += val;
+                    count++;
+                }
+
+                const status = getStatus(val, gender);
+                const displayVal = isNaN(val) ? "--" : val.toFixed(1) + '%';
+                
+                const html = `
+                    <div class="formula-card">
+                        <div class="formula-name">${item.name}</div>
+                        <div class="formula-value">${displayVal}</div>
+                        <div class="formula-status" style="color:${status.color}">${isNaN(val) ? '' : status.label}</div>
+                        <div class="meter-container">
+                            <div class="meter-fill" style="width: ${isNaN(val) ? 0 : val}%; background: ${status.color}"></div>
+                        </div>
+                    </div>
+                `;
+                container.innerHTML += html;
+            });
+
+            const avg = count > 0 ? (total / count) : 0;
+            document.getElementById('avgResult').innerText = count > 0 ? avg.toFixed(1) + '%' : '--%';
+            
+            if (count > 0) {
+                const globalStatus = getStatus(avg, gender);
+                const lbl = document.getElementById('statusLabel');
+                lbl.innerText = globalStatus.label;
+                lbl.style.color = globalStatus.color;
+                lbl.style.textShadow = `0 0 10px ${globalStatus.color}`;
+            }
+        }
+
+        // --- CLASIFICACIÓN WILMORE/LOHMAN (Adaptada de Tabla Proporcionada) ---
+        function getStatus(fat, gender) {
+            let label = "Normal", color = "#fff";
+            
+            if (gender === 'male') {
+                if (fat < 8) { label = "Bajopeso"; color = "var(--c-bajo)"; }
+                else if (fat < 16) { label = "Óptimo"; color = "var(--c-optimo)"; }
+                else if (fat < 21) { label = "Sobrepeso I"; color = "var(--c-sob1)"; }
+                else if (fat < 25) { label = "Sobrepeso II"; color = "var(--c-sob2)"; }
+                else { label = "Obeso"; color = "var(--c-obeso)"; }
+            } else {
+                if (fat < 16) { label = "Bajopeso"; color = "var(--c-bajo)"; }
+                else if (fat < 21) { label = "Óptimo"; color = "var(--c-optimo)"; }
+                else if (fat < 26) { label = "Sobrepeso I"; color = "var(--c-sob1)"; }
+                else if (fat < 33) { label = "Sobrepeso II"; color = "var(--c-sob2)"; }
+                else { label = "Obeso"; color = "var(--c-obeso)"; }
+            }
+            return { label, color };
+        }
+
+        calculate();
+    </script>
+</body>
+</html>
